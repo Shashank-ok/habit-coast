@@ -76,6 +76,8 @@ The included starter copy is hand-written. The optional owner tool is the only c
 
 ## Free deployment
 
-Use a Git repository connected to a Render Free Node web service. Build with `npm ci --include=dev && npm run build` and start with `npm start`. The Render environment sets PORT and RENDER. Configure only the account variables in the service environment. Add the service host to Firebase authorized domains and the service outbound ranges to the MongoDB network configuration. Use /api/config for a basic availability check. Treat a null response as demo-only mode.
+Use a Git repository connected to a Render Free Node web service. Build with `npm ci --include=dev && npm run build` and start with `npm start`. The Render environment sets PORT and RENDER. Configure the five account variables together in the service environment. Add the service host to Firebase authorized domains and the service outbound ranges to the MongoDB network configuration.
+
+Set the Render health check path to `/healthz`. It reports the storage mode and database connection readiness without credentials. No account variables selects demo mode. Partial settings on Render prevent startup. After setup, verify that the mode is `cloud`, that unauthenticated requests to `/api/state` return 401, and that a Google sign-in can save a habit and load it again after a refresh. The health check alone cannot verify OAuth consent, provider settings or database write permissions.
 
 Keep billing off. Free service quotas, cold starts and storage limits apply. Use a synthetic account to smoke-test the preview before sharing a public link. Keep encrypted exports before changes to the document format. Roll back to the prior build if needed. This project is designed for a portfolio demonstration and has not been audited for sensitive financial data.

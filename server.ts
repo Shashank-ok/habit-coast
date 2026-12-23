@@ -25,6 +25,15 @@ if (standalone && (!prod || env.RENDER))
 const enabled =
   !standalone &&
   Boolean(env.MONGODB_URI && Object.values(config).every(Boolean));
+// Prevent an incomplete cloud rollout from silently switching existing users to demo storage.
+if (
+  env.RENDER &&
+  !enabled &&
+  [env.MONGODB_URI, ...Object.values(config)].some(Boolean)
+)
+  throw Error(
+    "Incomplete cloud configuration. Set MONGODB_URI and all four Firebase web settings together.",
+  );
 if (enabled) {
   initializeApp({ projectId: config.projectId });
   await mongoose.connect(env.MONGODB_URI!, {
@@ -58,10 +67,17 @@ app.use(
   }),
 );
 if (env.RENDER) app.set("trust proxy", 1);
+app.get("/healthz", (_req, res) => {
+  const mode = standalone ? "local" : enabled ? "cloud" : "demo";
+  const ready = mode === "demo" || mongoose.connection.readyState === 1;
+  res
+    .set("Cache-Control", "no-store")
+    .status(ready ? 200 : 503)
+    .json({ mode, ready });
+});
 app.use(
   "/api",
   rateLimit({ windowMs: 60000, limit: 150 }),
-  express.json({ limit: "4100kb" }),
   (_req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
@@ -72,6 +88,7 @@ app.get("/api/config", (_, res) =>
 );
 if (standalone) {
   const { localAccounts } = await import("./localAccounts.ts");
+  app.use("/api/login", express.json({ limit: "4kb" }));
   app.use("/api", await localAccounts(port));
 } else
   app.use("/api", async (req, res, next) => {
@@ -108,10 +125,10 @@ app.get("/api/state", async (req, res) => {
   ).lean();
   res.json(doc!.state);
 });
-app.post("/api/state", async (req, res) => {
+app.post("/api/state", express.json({ limit: "4100kb" }), async (req, res) => {
   const uid = res.locals.uid;
   const doc = await Account.findById(uid).lean();
-  if (!doc || doc.state.rev !== req.body.rev)
+  if (!doc || doc.state.rev !== req.body?.rev)
     return res
       .status(409)
       .json({ error: "Data changed. Refresh and review the latest version." });

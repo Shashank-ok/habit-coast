@@ -61,6 +61,9 @@ it.skipIf(!process.env.RUN_MONGO)(
       try {
         await once(listener, "listening");
         const port = (listener.address() as { port: number }).port;
+        const health = await fetch("http://127.0.0.1:" + port + "/healthz");
+        expect(health.status).toBe(200);
+        expect(await health.json()).toEqual({ mode: "cloud", ready: true });
         const api = (user: string, body?: unknown) =>
           fetch("http://127.0.0.1:" + port + "/api/state", {
             method: body ? "POST" : "GET",
