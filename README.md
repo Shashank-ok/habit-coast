@@ -65,7 +65,7 @@ flowchart LR
 
 ## Prepare Gemini suggestions
 
-The included starter copy is hand-written. The optional owner tool is the only code that calls Gemini. Use a verified free, unbilled development project and an eligible free text model. Configure GEMINI_API_KEY and GEMINI_MODEL only on the authoring computer. Run `npm run suggestions`. The tool makes one request with fixed fictional examples and writes to `.local/review.json`. Review each suggestion, copy approved text into `src/coaching.json` and rebuild. Keep the starter copy if generation fails. No personal records, credentials or real conversations belong in prompts. Do not put Gemini keys on Render.
+The included suggestions were drafted with Gemini using fictional scenarios, then reviewed and edited. The app fills in each habit’s minimum on the device. The optional owner tool is the only code that calls Gemini. Use a verified free, unbilled development project and an eligible free text model. Configure GEMINI_API_KEY and GEMINI_MODEL only on the authoring computer. Run `npm run suggestions`. The tool makes one request with fixed fictional examples and writes to `.local/review.json`. Review each suggestion, copy approved text into `src/coaching.json` and rebuild. Keep the current library if generation fails. No personal records, credentials or real conversations belong in prompts. Do not put Gemini keys on Render.
 
 ## Verification
 

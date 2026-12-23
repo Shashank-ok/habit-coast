@@ -3,7 +3,7 @@ import { useState } from "react";
 import { type Plan, base, plan, shift } from "./engine";
 
 import tips from "./coaching.json";
-import { remembered, review } from "./guidance";
+import { coachTip, remembered, review } from "./guidance";
 import { useApp } from "./shared";
 function Coach() {
   const { s, d, score, show, save, go } = useApp(),
@@ -168,7 +168,7 @@ function Coach() {
             {changed && picked && (
               <div className="panel" aria-live="polite">
                 <Bot />
-                <p>{tips[picked]}</p>
+                <p>{coachTip(h, picked)}</p>
                 <p>
                   {picked === "timing"
                     ? "Reminder from " +
@@ -241,8 +241,9 @@ function Coach() {
         <summary>How suggestions work</summary>
         <p>
           This guide checks up to four weeks of scheduled habits and selects
-          tips from a local library. It uses no live chat service. You can
-          review changes before applying them and edit saved notes in Settings.
+          tips from a local library drafted with Gemini and reviewed before
+          release. Your data stays out of Gemini. You can review changes before
+          applying them and edit saved notes in Settings.
         </p>
       </details>
     </section>

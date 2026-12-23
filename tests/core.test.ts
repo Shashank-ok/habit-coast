@@ -113,7 +113,18 @@ describe("money", () => {
   });
 });
 
-import { dailyTip } from "../src/guidance";
+import { coachTip, dailyTip } from "../src/guidance";
+it("uses each habit's own minimum in reviewed coaching prompts", () => {
+  expect(
+    coachTip({ ...base, unit: "pages", goals: [1, 10, 20] }, "tired"),
+  ).toContain("1 page.");
+  expect(
+    coachTip({ ...base, unit: "lines", goals: [4, 10, 20] }, "busy"),
+  ).toContain("4 lines");
+  expect(
+    coachTip({ ...base, unit: "glasses", goals: [1, 2, 3] }, "busy"),
+  ).toContain("1 glass ");
+});
 it("bases tips on check-ins and editable memories, independently of expenses", () => {
   const h = { ...base, title: "Walk", fallback: "Take a tiny walk" };
   expect(dailyTip(h, true, {})).toBe(h.fallback);

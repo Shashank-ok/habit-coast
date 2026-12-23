@@ -93,6 +93,19 @@ export function remembered(title: string, notes: Record<string, string>) {
     .filter((text) => text.toLowerCase().includes(title.toLowerCase()))
     .at(-1);
 }
+function minimumLabel(h: Plan) {
+  const unit =
+    h.goals[0] === 1 &&
+    /^(minutes|pages|lines|steps|reps|hours|seconds|glasses|miles|laps)$/i.test(
+      h.unit,
+    )
+      ? h.unit.replace(/(glass)es$|s$/i, "$1")
+      : h.unit;
+  return h.goals[0] + " " + unit;
+}
+export function coachTip(h: Plan, reason: keyof typeof tips) {
+  return tips[reason].replace("{minimum}", () => minimumLabel(h));
+}
 export function dailyTip(
   h: Plan,
   missed: boolean,
@@ -103,11 +116,9 @@ export function dailyTip(
   const reason = (Object.keys(tips) as (keyof typeof tips)[]).find((key) =>
     note?.endsWith(key),
   );
-  if (reason) return h.title + " · " + tips[reason];
+  if (reason) return h.title + " · " + coachTip(h, reason);
   if (h.prep && !missed) return h.prep;
-  const unit =
-    h.goals[0] === 1 && h.unit.endsWith("s") ? h.unit.slice(0, -1) : h.unit;
-  const minimum = h.goals[0] + " " + unit;
+  const minimum = minimumLabel(h);
   return h.anchor
     ? h.anchor + ", try " + minimum + " for “" + h.title + "”."
     : "Start with " + minimum + " for “" + h.title + "” today.";

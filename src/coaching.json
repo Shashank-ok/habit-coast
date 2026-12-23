@@ -1,7 +1,7 @@
 {
-  "timing": "Try pairing your minimum with a routine you already do.",
-  "tired": "Give yourself permission to stop after the minimum.",
-  "forgot": "Leave a visual cue in a place you will see it tomorrow.",
-  "busy": "Try a shorter session before the busiest part of your day.",
-  "stretch": "Try a small increase on days when you have extra energy."
+  "timing": "Pair your new habit with an existing activity. Set the reminder for when that activity ends.",
+  "tired": "Give yourself permission to stop after {minimum}. That still counts toward your streak.",
+  "forgot": "Place a physical reminder where you’ll see it just before you want to start.",
+  "busy": "Break the task into small steps. Where could you fit {minimum} into your day?",
+  "stretch": "Keep your usual target for consistency. Try one extra step on a day when you have energy."
 }
