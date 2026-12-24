@@ -4,7 +4,7 @@
   "type": "module",
   "version": "1.0.0",
   "engines": {
-    "node": ">=22.14"
+    "node": ">=24.12.0"
   },
   "scripts": {
     "local": "npm run build && tsx server.ts --production --local",

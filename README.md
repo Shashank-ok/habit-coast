@@ -36,7 +36,7 @@ The coach matches habit history and optional notes to reviewed suggestions draft
 
 ## Try it locally
 
-For the demo, install Node.js 22.14 or later and npm. No accounts or API keys are required.
+For the demo, use Node.js 26 and npm 11, the versions used in CI. Dependencies require Node.js 24.12 or later. No accounts or API keys are required.
 
 ```sh
 git clone https://github.com/Shashank-ok/habit-coast.git
