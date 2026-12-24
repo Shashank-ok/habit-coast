@@ -7,7 +7,7 @@ it.skipIf(!process.env.RUN_MONGO)(
   "isolates owners and accepts only one write for the same revision",
   async () => {
     const db = await MongoMemoryServer.create({
-      binary: { version: "8.0.12" },
+      binary: { version: "8.0.40" },
     });
     try {
       await mongoose.connect(db.getUri());
@@ -41,8 +41,16 @@ vi.mock("firebase-admin/app", () => ({ initializeApp: () => {} }));
 vi.mock("firebase-admin/auth", () => ({
   getAuth: () => ({
     verifyIdToken: async (token: string) => {
-      if (!["first", "second"].includes(token)) throw Error("bad test token");
-      return { uid: token, email_verified: true };
+      if (!["first", "second", "pending", "old", "missing"].includes(token))
+        throw Error("bad test token");
+      return {
+        uid: token,
+        email_verified: token !== "pending",
+        auth_time:
+          token === "missing"
+            ? undefined
+            : Math.floor(Date.now() / 1000) - (token === "old" ? 600 : 1),
+      };
     },
   }),
 }));
@@ -50,7 +58,7 @@ it.skipIf(!process.env.RUN_MONGO)(
   "tests Express auth boundary and concurrent API changes against MongoDB with stub identities",
   async () => {
     const db = await MongoMemoryServer.create({
-      binary: { version: "8.0.12" },
+      binary: { version: "8.0.40" },
     });
     try {
       vi.stubEnv("MONGODB_URI", db.getUri());
@@ -64,6 +72,31 @@ it.skipIf(!process.env.RUN_MONGO)(
         const health = await fetch("http://127.0.0.1:" + port + "/healthz");
         expect(health.status).toBe(200);
         expect(await health.json()).toEqual({ mode: "cloud", ready: true });
+        const origin = "http://127.0.0.1:" + port;
+        const config = await fetch(origin + "/api/config");
+        expect(Object.keys(await config.json()).sort()).toEqual([
+          "apiKey",
+          "appId",
+          "authDomain",
+          "projectId",
+        ]);
+        expect(config.headers.get("cache-control")).toBe("no-store");
+        expect(config.headers.get("x-frame-options")).toBe("DENY");
+        expect(config.headers.has("x-powered-by")).toBe(false);
+        const state = origin + "/api/state";
+        expect(
+          (await fetch(state, { headers: { authorization: "first" } })).status,
+        ).toBe(401);
+        for (const uid of ["missing", "old"]) {
+          expect(
+            (
+              await fetch(state, {
+                method: "DELETE",
+                headers: { authorization: "Bearer " + uid },
+              })
+            ).status,
+          ).toBe(401);
+        }
         const api = (user: string, body?: unknown) =>
           fetch("http://127.0.0.1:" + port + "/api/state", {
             method: body ? "POST" : "GET",
@@ -74,7 +107,26 @@ it.skipIf(!process.env.RUN_MONGO)(
             body: body ? JSON.stringify(body) : undefined,
           });
         expect((await api("bad")).status).toBe(401);
+        expect((await api("pending")).status).toBe(403);
+        expect(await Account.countDocuments()).toBe(0);
         expect(await (await api("first")).json()).toEqual(fresh());
+        const invalid = await api("first", {
+          rev: 0,
+          command: { type: "unknown" },
+        });
+        expect(invalid.status).toBe(400);
+        const internal = vi
+          .spyOn(Account, "findById")
+          .mockImplementationOnce(() => {
+            throw Error("private driver message");
+          });
+        const failed = await api("first", {
+          rev: 0,
+          command: { type: "clearMemory" },
+        });
+        internal.mockRestore();
+        expect(failed.status).toBe(500);
+        expect(await failed.text()).not.toContain("private driver message");
         const body = {
           rev: 0,
           command: { type: "budget", month: "2026-01", amount: 20000 },
@@ -88,6 +140,16 @@ it.skipIf(!process.env.RUN_MONGO)(
           "2026-01": 20000,
         });
         expect(await (await api("second")).json()).toEqual(fresh());
+        expect(
+          (
+            await fetch(state, {
+              method: "DELETE",
+              headers: { authorization: "Bearer first" },
+            })
+          ).status,
+        ).toBe(204);
+        expect(await Account.exists({ _id: "first" })).toBeNull();
+        expect(await Account.exists({ _id: "second" })).toBeTruthy();
       } finally {
         listener.close();
       }

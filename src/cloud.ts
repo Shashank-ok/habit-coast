@@ -16,12 +16,18 @@ export async function connect(config: object) {
   const auth = getAuth(initializeApp(config));
   await auth.authStateReady();
   async function request(method: string, body?: object): Promise<State> {
-    const token = await auth.currentUser?.getIdToken();
+    const user = auth.currentUser;
+    if (!user) throw Error("Sign in again.");
+    const token = await user.getIdToken();
+    if (auth.currentUser !== user)
+      throw Error("Account changed. Refresh and try again.");
     const res = await fetch(
       "/api/state?zone=" +
         encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),
       {
         method,
+        cache: "no-store",
+        redirect: "error",
         headers: {
           authorization: "Bearer " + token,
           "Content-Type": "application/json",
@@ -30,6 +36,8 @@ export async function connect(config: object) {
       },
     );
     if (res.status === 204) return undefined as unknown as State;
+    if (auth.currentUser !== user)
+      throw Error("Account changed. Refresh and try again.");
     const data = await res.json();
     if (!res.ok) throw Error(data.error || "Please try again.");
     return data;
@@ -52,8 +60,11 @@ export async function connect(config: object) {
             : signInWithEmailAndPassword
         )(auth, email, password);
         if (!user.emailVerified) {
-          await sendEmailVerification(user);
-          await signOut(auth);
+          try {
+            await sendEmailVerification(user);
+          } finally {
+            if (auth.currentUser === user) await signOut(auth);
+          }
           return "Verify your email, then sign in.";
         }
       }
@@ -61,8 +72,10 @@ export async function connect(config: object) {
     link: () => linkWithPopup(auth.currentUser!, new GoogleAuthProvider()),
     logout: () => signOut(auth),
     async remove() {
+      const user = auth.currentUser;
+      if (!user) throw Error("Sign in again.");
       await request("DELETE");
-      await deleteUser(auth.currentUser!);
+      await deleteUser(user);
     },
   };
 }

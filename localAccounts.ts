@@ -34,7 +34,7 @@ export async function localAccounts(port: number) {
   }
   const pass = await readFile(keyPath, "utf8");
   const db = await MongoMemoryServer.create({
-    binary: { version: "8.0.12", downloadDir: resolve(".local/mongo") },
+    binary: { version: "8.0.40", downloadDir: resolve(".local/mongo") },
     instance: { ip: "127.0.0.1", dbPath: dir, storageEngine: "wiredTiger" },
     auth: { enable: true, customRootName: "habitLocal", customRootPwd: pass },
   });

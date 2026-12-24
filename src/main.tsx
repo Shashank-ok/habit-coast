@@ -444,13 +444,23 @@ function Login({
     [mode, change] = useState("Sign in"),
     [status, msg] = useState("");
   async function submit(kind: string, email = "", password = "") {
+    if (status === "Connecting…") return;
     try {
       msg("Connecting…");
       const info = await cloud!.login(kind, email, password);
       if (info) msg(info);
       else await load(cloud!);
     } catch (e) {
-      msg((e as Error).message);
+      const code = (e as { code?: string }).code;
+      if (code === "auth/popup-closed-by-user") msg("");
+      else if (code === "auth/popup-blocked")
+        msg("Allow pop-ups to sign in with Google.");
+      else if (code === "auth/too-many-requests")
+        msg("Please wait a few minutes before trying again.");
+      else if (code === "auth/network-request-failed")
+        msg("Check your connection and try again.");
+      else if (cloud?.local) msg((e as Error).message);
+      else msg("Could not complete sign-in. Check your details and try again.");
     }
   }
   return (
@@ -479,7 +489,12 @@ function Login({
           >
             <label>
               Email
-              <input type="email" name="email" required />
+              <input
+                type="email"
+                name="email"
+                autoComplete="username"
+                required
+              />
             </label>
             {mode !== "Reset" && (
               <label>
@@ -487,13 +502,18 @@ function Login({
                 <input
                   name="pass"
                   type="password"
+                  autoComplete={
+                    mode === "Register" ? "new-password" : "current-password"
+                  }
                   required
                   minLength={cloud.local ? 10 : 6}
                   maxLength={cloud.local ? 128 : undefined}
                 />
               </label>
             )}
-            <button className="primary">{mode}</button>
+            <button className="primary" disabled={status === "Connecting…"}>
+              {mode}
+            </button>
           </form>
           <div className="line">
             {["Sign in", "Register", "Reset"]

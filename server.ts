@@ -36,28 +36,42 @@ if (
   );
 if (enabled) {
   initializeApp({ projectId: config.projectId });
-  await mongoose.connect(env.MONGODB_URI!, {
-    maxPoolSize: 5,
-    serverSelectionTimeoutMS: 8000,
-  });
+  try {
+    await mongoose.connect(env.MONGODB_URI!, {
+      maxPoolSize: 5,
+      serverSelectionTimeoutMS: 8000,
+    });
+  } catch {
+    throw Error(
+      "Database connection failed. Check the account settings and network access.",
+    );
+  }
 }
 app.disable("x-powered-by");
+const authOrigin = enabled ? ["https://" + config.authDomain] : [];
 app.use(
   helmet({
     crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+    frameguard: { action: "deny" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     contentSecurityPolicy: prod
       ? {
           directives: {
+            "frame-ancestors": ["'none'"],
+            "base-uri": ["'none'"],
+            "object-src": ["'none'"],
+            "form-action": ["'self'"],
             "frame-src": [
               "'self'",
-              "https://*.firebaseapp.com",
+              ...authOrigin,
               "https://accounts.google.com",
             ],
             "script-src": ["'self'", "https://apis.google.com"],
             "connect-src": [
               "'self'",
-              "https://*.googleapis.com",
-              "https://*.firebaseapp.com",
+              "https://identitytoolkit.googleapis.com",
+              "https://securetoken.googleapis.com",
+              ...authOrigin,
               "https://accounts.google.com",
             ],
             "upgrade-insecure-requests": null,
@@ -66,6 +80,13 @@ app.use(
       : false,
   }),
 );
+app.use((_req, res, next) => {
+  res.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=()",
+  );
+  next();
+});
 if (env.RENDER) app.set("trust proxy", 1);
 app.get("/healthz", (_req, res) => {
   const mode = standalone ? "local" : enabled ? "cloud" : "demo";
@@ -77,11 +98,15 @@ app.get("/healthz", (_req, res) => {
 });
 app.use(
   "/api",
-  rateLimit({ windowMs: 60000, limit: 150 }),
   (_req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
   },
+  rateLimit({
+    windowMs: 60000,
+    limit: 150,
+    message: { error: "Too many requests. Try again shortly." },
+  }),
 );
 app.get("/api/config", (_, res) =>
   res.json(standalone ? { local: true } : enabled ? config : null),
@@ -97,14 +122,15 @@ if (standalone) {
         .status(503)
         .json({ error: "Cloud accounts are not configured." });
     try {
-      const t = await getAuth().verifyIdToken(
-        (req.get("authorization") || "").replace(/^Bearer /, ""),
-      );
+      const token = req.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+      if (!token) return res.status(401).json({ error: "Sign in again." });
+      const t = await getAuth().verifyIdToken(token);
       if (!t.email_verified)
         return res
           .status(403)
           .json({ error: "Verify your email and sign in again." });
       res.locals.uid = t.uid;
+      res.locals.authTime = t.auth_time;
     } catch {
       return res.status(401).json({ error: "Sign in again." });
     }
@@ -116,8 +142,13 @@ app.get("/api/state", async (req, res) => {
     if (!doc) return res.status(401).json({ error: "Sign in again." });
     return res.json(doc.state);
   }
-  const zone = String(req.query.zone || "UTC").slice(0, 60);
-  local(zone);
+  const zone = typeof req.query.zone === "string" ? req.query.zone : "UTC";
+  try {
+    if (zone.length > 60) throw new RangeError();
+    local(zone);
+  } catch {
+    return res.status(400).json({ error: "Choose a valid time zone." });
+  }
   const doc = await Account.findOneAndUpdate(
     { _id: res.locals.uid },
     { $setOnInsert: { state: fresh(zone) } },
@@ -125,38 +156,68 @@ app.get("/api/state", async (req, res) => {
   ).lean();
   res.json(doc!.state);
 });
-app.post("/api/state", express.json({ limit: "4100kb" }), async (req, res) => {
-  const uid = res.locals.uid;
-  const doc = await Account.findById(uid).lean();
-  if (!doc || doc.state.rev !== req.body?.rev)
-    return res
-      .status(409)
-      .json({ error: "Data changed. Refresh and review the latest version." });
-  const next = update(doc.state, req.body.command);
-  if (!(await save(uid, next)))
-    return res.status(409).json({
-      error: "Another device updated this account. Refresh and try again.",
-    });
-  res.json(next);
-});
+app.post(
+  "/api/state",
+  rateLimit({
+    windowMs: 60000,
+    limit: 60,
+    keyGenerator: (_req, res) => res.locals.uid,
+    message: { error: "Too many updates. Try again shortly." },
+  }),
+  express.json({ limit: "4100kb", inflate: false }),
+  async (req, res) => {
+    const uid = res.locals.uid;
+    if (
+      !req.is("application/json") ||
+      !Number.isSafeInteger(req.body?.rev) ||
+      !req.body.command
+    )
+      return res.status(400).json({ error: "Invalid update." });
+    const doc = await Account.findById(uid).lean();
+    if (!doc || doc.state.rev !== req.body?.rev)
+      return res
+        .status(409)
+        .json({
+          error: "Data changed. Refresh and review the latest version.",
+        });
+    let next;
+    try {
+      next = update(doc.state, req.body.command);
+    } catch {
+      return res
+        .status(400)
+        .json({ error: "Check the input, dates and goal order." });
+    }
+    if (!(await save(uid, next)))
+      return res.status(409).json({
+        error: "Another device updated this account. Refresh and try again.",
+      });
+    res.json(next);
+  },
+);
 app.delete("/api/state", async (req, res) => {
-  const t = await getAuth().verifyIdToken(req.get("authorization")!.slice(7));
-  if (Date.now() / 1000 - t.auth_time > 300)
+  const age = Date.now() / 1000 - res.locals.authTime;
+  if (!Number.isSafeInteger(res.locals.authTime) || age < -60 || age > 300)
     return res
       .status(401)
       .json({ error: "Please sign out and sign in again before deleting." });
-  await Account.deleteOne({ _id: t.uid });
+  await Account.deleteOne({ _id: res.locals.uid });
   res.sendStatus(204);
 });
 app.use("/api", (_, res) => res.sendStatus(404));
-app.use(((err, req, res, next) => {
-  const message =
-    err instanceof z.ZodError
-      ? err.issues[0]?.message
-      : err.constructor === Error
-        ? err.message
-        : "Cannot save right now. Please retry.";
-  res.status(400).json({ error: message || "Request failed" });
+app.use(((err, _req, res, _next) => {
+  // Keep database/driver details, request contents and identifiers out of responses.
+  if (err?.status === 413)
+    return res.status(413).json({ error: "Upload too large." });
+  if (err?.status === 415)
+    return res.status(415).json({ error: "Use uncompressed JSON." });
+  if (
+    err?.status === 400 ||
+    err instanceof z.ZodError ||
+    err instanceof RangeError
+  )
+    return res.status(400).json({ error: "Invalid input." });
+  res.status(500).json({ error: "Cannot save right now. Please retry." });
 }) as express.ErrorRequestHandler);
 if (
   process.argv[1] &&
@@ -182,6 +243,13 @@ if (
             "**/storage.ts",
             "**/localAccounts.ts",
             "**/.local/**",
+            "**/.firebase/**",
+            "**/.npmrc",
+            "**/*.{key,pfx,p12,log,har}",
+            "**/*firebase-adminsdk*.json",
+            "**/*serviceAccount*.json",
+            "**/application_default_credentials.json",
+            "**/firebase.json",
           ],
         },
       },
