@@ -1,31 +1,60 @@
-# habit
+# Habit Coast
 
-A retro habit and expense tracker built with MongoDB, Express, React and Node.js. The dashboard combines a pixel checklist and a landscape drawn with ASCII characters. The guided coach runs locally using a reviewed tip library.
+**[Open the live website](https://habit-coast.onrender.com/)** · [Screenshots](#screenshots) · [Run locally](#try-it-locally) · [Architecture](#architecture)
 
-![Today on desktop](docs/today.png)
+Track habits, see how often you show up, and plan what you can spend after bills. Habit Coast is a retro MERN app with pixel typography, an ASCII coastline and a guided habit coach.
 
-[Dark theme](docs/night.png) · [Mobile checklist](docs/mobile.png) · [Expenses](docs/expenses.png) · [Progress](docs/progress.png) · [History editor](docs/history.png)
+**Try the demo without signing in.** The free Render service may take a moment to wake up. Demo changes stay in your browser. Sign in with Google or a verified email address to start a separate, synced account.
 
-## Try it locally
+[![Habit Coast in light mode with two of four daily habits complete and a penguin landscape](docs/today.png)](https://habit-coast.onrender.com/)
 
-Install Node 22.14 or later and npm. From the project directory run `npm ci`, then choose one mode.
+## Screenshots
 
-- **Full MERN on your computer** — Run `npm run local`. This builds the client, starts a loopback-only MongoDB instance and serves the app with local email and password accounts. The first launch downloads MongoDB 8.0.12 if needed. Open the user icon, choose Register and use a test email and a unique test password of at least 10 characters. This mode has no email verification, Google sign-in or password recovery. Credentials are hashed with scrypt. An opaque session token is scoped to the tab and expires after 12 hours or on server restart. Sign in again before account deletion if more than five minutes have passed. Each new account starts empty.
-- **Demo and development** — Run `npm run dev` for browser-only storage, or configure Firebase and MongoDB below for the cloud mode.
+These screenshots use sample data from the live demo. Select any image to enlarge it.
 
-Keep the ignored `.local/data` and `.local/db-password` together for local accounts. Losing the database password prevents access to those files. Treat both as private and keep backups in a protected location. Only run local mode on a trusted development machine. Do not expose the server through a public tunnel.
+| Weekly completion, streaks and achievements | Monthly budget, spending and unpaid bills |
+| --- | --- |
+| [![Progress charts and 28-day check-in history](docs/progress.png)](docs/progress.png) | [![Expense categories, monthly trend and upcoming bills](docs/expenses.png)](docs/expenses.png) |
+| **Guided coaching** | **Correcting a past check-in** |
+| [![A coach suggestion to change the timing of a walk](docs/coach.png)](docs/coach.png) | [![Check-in editor with minimum, target and stretch goals](docs/history.png)](docs/history.png) |
 
- Open [localhost:5173](http://127.0.0.1:5173). For a production bundle run `npm run build` then `npm start`. Use PORT to select a different port.
-
-The default local demo uses synthetic data. It writes to local storage for this browser and origin, separate from cloud accounts. Anyone sharing the browser can see demo entries. Use sample data. Settings includes JSON export, Start empty and Reset sample data. Choose currency before recording money. INR is the default. Switching currencies after creating a budget, bill or expense is disabled.
+<p align="center">
+  <a href="docs/night.png"><img src="docs/night.png" width="74%" alt="Daily checklist in dark mode"></a>
+  <a href="docs/mobile.png"><img src="docs/mobile.png" width="21%" alt="Mobile checklist with collapsed navigation"></a>
+</p>
 
 ## Two-minute walkthrough
 
-1. In Today open **Read 10 pages** and log the minimum. Open the same habit again and log the target. The second action adds only the difference in XP.
-2. Open Progress and inspect weekly completion, target attainment, the 28-day history, streaks, levels and earned scenes. Switch the landscape in Settings.
-3. In Expenses, create a bill due today. Compare Remaining budget and After bills. Confirm a payment with a different amount. A linked expense appears exactly once. Removing that expense reopens the occurrence.
-4. In AI Coach choose **I missed a habit**, pick a habit and an obstacle, and review a change. Only Apply writes to the habit. Remember this stores a structured preference. Inspect or delete it in Settings.
-5. Toggle dark mode and collapse the sidebar. On a phone, open navigation from the menu button.
+1. Open **Read 10 pages** in Today and log the minimum. Even one page keeps your streak. Upgrade to the target to earn the difference in XP.
+2. Open **Progress** to see weekly completion and your 28-day history. Two automatic freezes each month protect at-risk streaks for an entire day. Streaks and levels unlock new landscapes.
+3. In **Expenses**, add a recurring bill. Compare **Remaining budget** and **After bills**. Confirm the actual amount when you pay. Removing the linked expense reopens that payment.
+4. In **AI Coach**, choose **I missed a habit**, select a habit and explain what got in the way. Review the proposed change before applying it. You can inspect and delete saved preferences in Settings.
+
+The coach matches habit history and optional notes to reviewed suggestions drafted with Gemini. It runs in the browser. The app sends no personal or financial records to Gemini and makes no live model calls.
+
+## Try it locally
+
+For the demo, install Node.js 22.14 or later and npm. No accounts or API keys are required.
+
+```sh
+git clone https://github.com/Shashank-ok/habit-coast.git
+cd habit-coast
+npm ci
+npm run dev
+```
+
+Open [localhost:5173](http://127.0.0.1:5173). To serve a production build, run `npm run build` then `npm start`. Use `PORT` to select a different port.
+
+<details>
+<summary>Run local MongoDB accounts without Firebase</summary>
+
+Stop the demo server and run `npm run local`. This builds the client, starts a loopback-only MongoDB instance and serves the app with local email and password accounts. The first launch downloads MongoDB 8.0.40 if needed. Open the user icon, choose Register and use a test email and a unique test password of at least 10 characters. This mode has no email verification, Google sign-in or password recovery. Passwords are hashed with scrypt. A session token is scoped to the tab and expires after 12 hours or on server restart. Sign in again before account deletion if more than five minutes have passed. Each new account starts empty.
+
+Keep the ignored `.local/data` and `.local/db-password` together for local accounts. Losing the database password prevents access to those files. Treat both as private and keep backups in a protected location. Only run local mode on a trusted development machine. Do not expose the server through a public tunnel.
+
+</details>
+
+The default local demo uses synthetic data. It writes to local storage for this browser and origin, separate from cloud accounts. Anyone sharing the browser can see demo entries. Use sample data. Settings includes JSON export, Start empty and Reset sample data. Choose currency before recording money. INR is the default. Switching currencies after creating a budget, bill or expense is disabled.
 
 ## More ways to use the app
 
@@ -51,7 +80,7 @@ flowchart LR
 
 - **src/engine.ts** validates commands with Zod. All modes use the same pure rules. Habit versions preserve historical schedules. Computed streaks replay scheduled days in the account time zone. The monthly bank protects all at-risk streaks on two dates. Frozen days earn zero XP. Rest days stay outside completion denominators. Minimum, target and stretch earn 5, 10 and 15 XP. Seven and thirty consecutive completions add milestone bonuses. Levels advance every 100 XP.
 - **src/Art.tsx** draws four landscapes on a responsive text grid. **Reports.tsx** loads Recharts on demand. Theme and sidebar styles are in **src/style.css**.
-- **server.ts** serves the production bundle and same-origin JSON API. GET /api/config reports demo mode, a local mode flag or Firebase web configuration. GET /api/state loads the verified account. POST /api/state accepts a revision and a validated command. DELETE /api/state requires recent sign-in. The client then deletes the Firebase login. Test both steps with a disposable account before launch.
+- **server.ts** serves the production bundle and same-origin JSON API. `GET /api/config` reports demo mode, a local mode flag or public Firebase web configuration. Cloud requests to `/api/state` require a verified identity. The server derives the account ID from the token. Updates require the current revision and a validated command. Deleting account data requires a sign-in within the last five minutes. The client then deletes the Firebase login.
 - **storage.ts** stores one bounded MongoDB document per account ID. A conditional write on UID and revision updates all dependent values together. Conflicts return 409. Refresh and review changes before retrying. This replaces the initial multi-collection design for the portfolio build. Writes are capped at 4 MB per account and reads return the complete state. Large histories would need partitioning and pagination. Account data refreshes on tab focus, reconnect and roughly once per active minute. Demo writes are local and do not migrate to a new account.
 - **Reminders** run while the site is open. Browser notifications require permission and compatible browser support. Quiet hours suppress desktop alerts. If a tab sleeps, due items appear on return. No cron, email reminders or background push server runs. Open the bell to see unpaid and overdue items.
 - **Coaching** uses structured choices, local history, optional notes and a suggestion library. Financial data never goes to a model. Memory matches notes containing a habit name and recognized obstacle tags. There is no automatic transcript retention, live chat model or API cost for visitors.
@@ -61,7 +90,9 @@ flowchart LR
 1. Create a free MongoDB Atlas cluster or use a local MongoDB instance. Set up a dedicated database user with access only to the app database. Restrict network access to the relevant client or hosting addresses. Use a connection string containing the database name.
 2. Create a Firebase Spark project and register a web app. Enable Google and email/password providers. Add the local and deployed domains to the authorized list. Configure verification and password reset emails. The server uses Firebase Admin ID token verification with the project ID.
 3. Copy `.env.example` to `.env`. Fill MONGODB_URI and all four FIREBASE values from the Firebase web configuration. Never commit private credentials. Restart the app. Incomplete settings leave the site in local demo mode.
-4. Verify registration, email confirmation, recovery, Google linking, logout and deletion using test accounts. Confirm a second account cannot access the first account’s records. Use a second browser to test synchronization. Cloud authentication requires live provider configuration and has not been validated against a production project.
+4. Verify registration, email confirmation, recovery, Google linking, logout and deletion using disposable accounts on your own deployment. Use a second browser to test synchronization.
+
+Keep the database URI server-side. Only the four [Firebase web settings](https://firebase.google.com/docs/projects/api-keys) are returned to browsers in cloud mode. Keep provider credentials, database backups, browser traces and personal exports out of Git.
 
 ## Prepare Gemini suggestions
 
