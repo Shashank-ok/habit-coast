@@ -56,6 +56,11 @@ const prefs = z.object({
 });
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[012])$/);
 const amountLogged = z.number().int().min(0).max(1e9);
+const weekStart = date.refine((day) => weekday(day) === 1);
+const weeklyGoal = z.object({
+  percent: z.number().int().min(1).max(100),
+  focus: str,
+});
 const snapshot = z.object({
   rev: z.number().int().nonnegative(),
   prefs,
@@ -72,11 +77,17 @@ const snapshot = z.object({
   costs: z.array(cost.extend({ id, link: z.string().max(61).optional() })),
   bills: z.array(cost.extend({ id, end: date.optional() })).max(200),
   budgets: z.record(month, money),
+  weeklyGoals: z.record(weekStart, weeklyGoal).default({}),
   notes: z.record(id, name),
   dismissed: z.array(name).max(150),
   earned: z.array(z.enum(scenes)).max(scenes.length).optional(),
 });
 export const commands = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("weeklyGoal"),
+    week: weekStart,
+    goal: weeklyGoal.nullable(),
+  }),
   z.object({ type: z.literal("restore"), data: snapshot }),
   z.object({
     type: z.literal("history"),
@@ -175,6 +186,7 @@ export function fresh(zone = "UTC") {
     costs: [] as Cost[],
     bills: [] as Cost[],
     budgets: {} as Record<string, number>,
+    weeklyGoals: {} as Record<string, z.infer<typeof weeklyGoal>>,
     notes: {} as Record<string, string>,
     dismissed: [] as string[],
     earned: [] as (typeof scenes)[number][],
@@ -361,6 +373,16 @@ export function update(old: State, input: unknown, now = new Date()): State {
     s.earned = scenes.filter((_, i) => earned[i]);
   }
   switch (a.type) {
+    case "weeklyGoal": {
+      const monday = shift(d, -((weekday(d) + 6) % 7));
+      guard(
+        a.goal === null || a.week === monday || a.week === shift(monday, 7),
+      );
+      s.weeklyGoals ??= {};
+      if (a.goal) s.weeklyGoals[a.week] = a.goal;
+      else delete s.weeklyGoals[a.week];
+      break;
+    }
     case "restore": {
       const restored = validateBackup(a.data, now);
       restored.rev = old.rev + 1;

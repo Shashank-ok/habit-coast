@@ -681,3 +681,18 @@ dialog::backdrop,
     gap: 2px;
   }
 }
+.review h2 {
+  margin: 0;
+}
+.review > .line:first-child {
+  margin-bottom: 0.65em;
+}
+.review > p {
+  margin: 0.65em 0;
+}
+.review progress {
+  margin-top: 0.5em;
+}
+.review .row {
+  padding-block: 0.3em;
+}

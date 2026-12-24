@@ -32,6 +32,7 @@ import {
 } from "recharts";
 import { alerts, form, label, Modal, uid, useApp } from "./shared";
 import { History } from "./History";
+import { WeeklyReview } from "./WeeklyReview";
 import { download, transactionsCSV } from "./download";
 function Progress() {
   const [dateOpen, open] = useState("");
@@ -91,6 +92,7 @@ function Progress() {
           <Snowflake /> Freezes left<b>{score.bank} / 2</b>
         </div>
       </div>
+      {!filter && <WeeklyReview key={monday} monday={monday} />}
       <div className="line">
         <h2>Weekly completion</h2>
         <select
