@@ -1,0 +1,30 @@
+name: Habit Coast checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Test domain rules and isolated MongoDB
+        run: npm test
+        env:
+          RUN_MONGO: "1"
+      - name: Test the production build in Chrome
+        run: npm run e2e

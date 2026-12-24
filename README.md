@@ -1,5 +1,7 @@
 # Habit Coast
 
+[![Build and tests](https://github.com/Shashank-ok/habit-coast/actions/workflows/ci.yml/badge.svg)](https://github.com/Shashank-ok/habit-coast/actions/workflows/ci.yml)
+
 **[Open the live website](https://habit-coast.onrender.com/)** · [Screenshots](#screenshots) · [Run locally](#try-it-locally) · [Architecture](#architecture)
 
 Track habits, see how often you show up, and plan what you can spend after bills. Habit Coast is a retro MERN app with pixel typography, an ASCII coastline and a guided habit coach.
@@ -26,7 +28,7 @@ These screenshots use sample data from the live demo. Select any image to enlarg
 ## Two-minute walkthrough
 
 1. Open **Read 10 pages** in Today and log the minimum. Even one page keeps your streak. Upgrade to the target to earn the difference in XP.
-2. Open **Progress** to see weekly completion and your 28-day history. Two automatic freezes each month protect at-risk streaks for an entire day. Streaks and levels unlock new landscapes.
+2. Open **Progress** and set a weekly completion goal. See how many more check-ins you need, compare the same weekdays last week, and plan a focus for next week. Two automatic freezes each month protect at-risk streaks for an entire day. Streaks and levels unlock new landscapes.
 3. In **Expenses**, add a recurring bill. Compare **Remaining budget** and **After bills**. Confirm the actual amount when you pay. Removing the linked expense reopens that payment.
 4. In **AI Coach**, choose **I missed a habit**, select a habit and explain what got in the way. Review the proposed change before applying it. You can inspect and delete saved preferences in Settings.
 
@@ -57,6 +59,19 @@ Keep the ignored `.local/data` and `.local/db-password` together for local accou
 The default local demo uses synthetic data. It writes to local storage for this browser and origin, separate from cloud accounts. Anyone sharing the browser can see demo entries. Use sample data. Settings includes JSON export, Start empty and Reset sample data. Choose currency before recording money. INR is the default. Switching currencies after creating a budget, bill or expense is disabled.
 
 ## More ways to use the app
+
+### Import expenses
+
+In **Expenses → Import CSV**, download the example, then select a file to preview it. The browser reads up to 500 rows and 512 KB. Use an ISO date, a positive amount with up to two decimal places and your account currency.
+
+```csv
+Date,Name,Category,Amount,Currency
+2026-01-05,"Lunch, campus",Food,125.50,INR
+```
+
+The preview flags invalid rows, linked bill payments and duplicates. A duplicate has the same date, amount, name and category, ignoring letter case. Add a genuine identical purchase manually. Only confirmed rows go to the server, which revalidates the batch and writes it in one revision. An outdated revision rejects the whole batch. Refresh and preview again to reconcile a concurrent edit.
+
+### Daily use
 
 - **Today** lets you start from a walking, reading, focus or journal template. Expand a habit to enter the actual amount. A focus timer for minute-based habits supports pause and resume. Keep the habit open for the session. When time runs out, choose whether to add those minutes. Nothing is logged automatically.
 - **Progress** lets you select a day in the heatmap or use Edit history for older dates. Corrections use that date’s schedule and thresholds, preview XP and freeze changes, and replay your streaks. Previously unlocked scenery stays available. Archived habits can be copied into a new streak in Settings.
@@ -101,7 +116,8 @@ The included suggestions were drafted with Gemini using fictional scenarios, the
 ## Verification
 
 - `npm test` runs rule tests. To include integration tests on Windows PowerShell run `$env:RUN_MONGO='1'; $env:MONGOMS_DOWNLOAD_DIR="$PWD\.local\mongo"; npm test`. The test runner downloads a temporary MongoDB binary on first use. It uses isolated database instances and stub Firebase identities.
-- For browser tests start a demo server on port 4173 with `$env:PORT='4173'; npm start` after a build. Run `npm run e2e` in a second terminal with Chrome installed. TEST_URL overrides the address. These tests use separate browser profiles. They cover three viewport widths and simulated missed days.
+- With Chrome installed, run `npm run build` then `npm run e2e`. Playwright starts a server on port 4173 unless you supply `TEST_URL`. Tests cover three viewport widths, simulated missed days, weekly goals and CSV import retries.
+- GitHub Actions runs the build, rule tests, isolated MongoDB integration tests and Chrome demo flows on pushes and pull requests to main. These checks use synthetic data and require no production secrets.
 - With a local account server on port 5173, use PowerShell to run `$env:LOCAL_E2E="1"; $env:TEST_URL="http://127.0.0.1:5173"; npm run e2e -- browser/extras.spec.ts`. This exercises a disposable account, including deletion.
 - Before release, check native notification support on the target device, screen reader labels, keyboard focus, account linking, database recovery, cold start and current free plan limits.
 
