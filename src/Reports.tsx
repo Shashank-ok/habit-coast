@@ -33,6 +33,7 @@ import {
 import { alerts, form, label, Modal, uid, useApp } from "./shared";
 import { History } from "./History";
 import { WeeklyReview } from "./WeeklyReview";
+import { ExpenseImport } from "./ExpenseImport";
 import { download, transactionsCSV } from "./download";
 function Progress() {
   const [dateOpen, open] = useState("");
@@ -232,6 +233,7 @@ function Progress() {
   );
 }
 function Expenses({ initialMonth }: { initialMonth?: string }) {
+  const [importing, setImporting] = useState(false);
   const { s, d, save } = useApp(),
     [m, month] = useState(initialMonth || d.slice(0, 7)),
     [query, search] = useState(""),
@@ -494,7 +496,26 @@ function Expenses({ initialMonth }: { initialMonth?: string }) {
           )}
         </div>
       ))}
-      <h2>Transactions</h2>
+      <div className="line">
+        <h2>Transactions</h2>
+        <button className="outline" onClick={() => setImporting(true)}>
+          Import CSV
+        </button>
+      </div>
+      {importing && (
+        <ExpenseImport
+          money={money}
+          finish={(target) => {
+            if (target) {
+              month(target);
+              search("");
+              choose("");
+              order("Newest");
+            }
+            setImporting(false);
+          }}
+        />
+      )}
       <input
         type="search"
         aria-label="Search transactions"

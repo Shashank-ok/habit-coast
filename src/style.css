@@ -696,3 +696,8 @@ dialog::backdrop,
 .review .row {
   padding-block: 0.3em;
 }
+.csv-list {
+  max-height: 26dvh;
+  overflow: auto;
+  margin: 0.6em 0;
+}

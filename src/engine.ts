@@ -42,7 +42,21 @@ const habit = z
       h.goals[2] <= 999999,
     "Keep the goals in increasing order",
   );
-const cost = z.object({ title: name, amount: money, category: name, date });
+export const cost = z.object({
+  title: name,
+  amount: money,
+  category: name,
+  date,
+});
+export type ExpenseInput = z.infer<typeof cost>;
+export function expenseKey(item: ExpenseInput) {
+  return JSON.stringify([
+    item.date,
+    item.amount,
+    item.title.toLowerCase(),
+    item.category.toLowerCase(),
+  ]);
+}
 const prefs = z.object({
   dark: z.boolean(),
   currency: z.enum(currencies),
@@ -103,6 +117,11 @@ export const commands = z.discriminatedUnion("type", [
     value: z.number().int().min(0).max(1e9),
   }),
   z.object({ type: z.literal("cost"), id, data: cost, bill: z.boolean() }),
+  z.object({
+    type: z.literal("importExpenses"),
+    currency: z.enum(currencies),
+    items: z.array(cost.strict()).min(1).max(500),
+  }),
   z.object({ type: z.literal("pay"), id, due: date, date, amount: money }),
   z.object({ type: z.literal("remove"), id }),
   z.object({
@@ -430,6 +449,23 @@ export function update(old: State, input: unknown, now = new Date()): State {
     case "budget":
       s.budgets[a.month] = a.amount;
       break;
+    case "importExpenses": {
+      guard(a.currency === s.prefs.currency, "Check your currency");
+      const seen = new Set(s.costs.map(expenseKey));
+      const earliest = shift(d, -3650);
+      for (const item of a.items) {
+        guard(item.date >= earliest && item.date <= d, "Check the date");
+        const key = expenseKey(item);
+        guard(!seen.has(key), "Refresh and check duplicate expenses");
+        seen.add(key);
+        s.costs.push({ ...item, id: crypto.randomUUID() });
+      }
+      guard(
+        new TextEncoder().encode(JSON.stringify(s)).length <= 4000000,
+        "Account storage limit reached",
+      );
+      break;
+    }
     case "cost": {
       guard(
         a.data.date >= shift(d, -3650) &&
